@@ -142,3 +142,13 @@ pushed last.
 - The helper talks to the bridge directly (no system HTTP proxy involved).
 - The token is a shared secret; treat `buddy.json` as private (it is not part of
   this repo).
+# Service-specific animations
+
+The hook recognizes MCP servers whose names contain `redmine` or `obsidian`.
+Recognized read operations display the corresponding reading animation; Redmine
+create, update, edit, write, delete, add and remove operations use its writing
+animation. Other operations retain the generic tool animation. Custom event
+senders can also set `act` to `redmine_reading`, `redmine_writing`, or
+`obsidian_reading`. Upload both the firmware and the LittleFS image to the
+device to install these states and GIFs.
+

@@ -38,6 +38,9 @@
       "reading.gif",
       "scanning.gif"
     ],
+    "redmine_reading": "reading-redmine.gif",
+    "redmine_writing": "writing-redmine.gif",
+    "obsidian_reading": "reading-obsidian.gif",
     "searching": "searching.gif",
     "planning": "planning.gif",
     "tooling": "tooling.gif",

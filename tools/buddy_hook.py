@@ -408,6 +408,23 @@ def _today_stats(data):
     }
 
 
+def _service_activity(tool):
+    """Select a service-specific clip only when the MCP operation is clear."""
+    parts = tool.lower().split("__")
+    if len(parts) < 3 or parts[0] != "mcp":
+        return ""
+    server, operation = parts[1], parts[-1]
+    words = set(operation.replace("-", "_").split("_"))
+    if "redmine" in server:
+        if words & {"create", "update", "edit", "write", "delete", "add", "remove"}:
+            return "redmine_writing"
+        if words & {"get", "list", "read", "search", "find", "show"}:
+            return "redmine_reading"
+    if "obsidian" in server and words & {"get", "list", "read", "search", "find", "show"}:
+        return "obsidian_reading"
+    return ""
+
+
 def main():
     try:
         data = json.load(sys.stdin)
@@ -467,7 +484,7 @@ def main():
         running, total = 1, 1
         tool = str(data.get("tool_name", ""))
         # MCP server tools (mcp__<server>__<tool>) get the plug-in clip
-        act = TOOL_ACT.get(tool) or ("tooling" if tool.startswith("mcp__")
+        act = TOOL_ACT.get(tool) or _service_activity(tool) or ("tooling" if tool.startswith("mcp__")
                                      else "")
         msg = act or "working"
         if evt == "PostToolUse":

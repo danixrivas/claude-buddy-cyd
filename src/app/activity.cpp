@@ -28,7 +28,8 @@ int intensityTier(int burst, int agents) {
 bool isWork(const char *st) {
   static const char *W[] = {"busy",     "typing",    "building", "thinking",
                             "reading",  "searching", "planning", "tooling",
-                            "juggling", "sweeping"};
+                            "juggling", "sweeping", "redmine_reading",
+                            "redmine_writing", "obsidian_reading"};
   for (auto w : W)
     if (!strcmp(st, w)) return true;
   return false;
@@ -46,7 +47,8 @@ uint32_t actTimeout(const char *st) {
   if (!strcmp(st, "searching") || !strcmp(st, "tooling"))
     return 180000UL; // web fetches / MCP servers can be slow
   if (!strcmp(st, "typing") || !strcmp(st, "reading") ||
-      !strcmp(st, "planning"))
+      !strcmp(st, "planning") || !strcmp(st, "redmine_reading") ||
+      !strcmp(st, "redmine_writing") || !strcmp(st, "obsidian_reading"))
     return 90000UL; // edits/reads/todo updates are quick; recover promptly
   return 180000UL;  // generic busy / carousel / unknown
 }
@@ -56,6 +58,9 @@ const char *actVerb(const char *st) {
   if (!strcmp(st, "building")) return "Running...";
   if (!strcmp(st, "thinking")) return "Thinking...";
   if (!strcmp(st, "reading")) return "Reading...";
+  if (!strcmp(st, "redmine_reading")) return "Reading Redmine...";
+  if (!strcmp(st, "redmine_writing")) return "Writing Redmine...";
+  if (!strcmp(st, "obsidian_reading")) return "Reading Obsidian...";
   if (!strcmp(st, "searching")) return "Searching...";
   if (!strcmp(st, "planning")) return "Planning...";
   if (!strcmp(st, "tooling")) return "Using tools...";

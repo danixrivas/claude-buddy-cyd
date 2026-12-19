@@ -131,9 +131,20 @@ void Touch::begin(Display &disp, Storage &storage) {
     cal_ = c;
 }
 
-bool Touch::rawPressed() { return zQuick() >= (down_ ? Z_HOLD : Z_PRESS); }
+bool Touch::rawPressed() {
+#ifdef WOKWI_SIMULATOR
+  return false;
+#else
+  return zQuick() >= (down_ ? Z_HOLD : Z_PRESS);
+#endif
+}
 
 bool Touch::readRaw(int16_t &rx, int16_t &ry) {
+#ifdef WOKWI_SIMULATOR
+  (void)rx;
+  (void)ry;
+  return false;
+#else
   int z;
   int16_t sx, sy;
   bool stable = rawSample(sx, sy, z);
@@ -151,6 +162,7 @@ bool Touch::readRaw(int16_t &rx, int16_t &ry) {
   rx = lastRX_;
   ry = lastRY_;
   return true;
+#endif
 }
 
 bool Touch::read(int16_t &x, int16_t &y) {

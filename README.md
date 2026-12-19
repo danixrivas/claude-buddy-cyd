@@ -85,6 +85,14 @@ All **29 animations**, as shown on the device. Click a preview to open the GIF.
 
 ## Quick start
 
+### Wokwi simulator (Windows)
+
+Run `powershell -ExecutionPolicy Bypass -File tools/build_wokwi.ps1` after
+changing the firmware or animation files, then restart Wokwi. This builds a
+separate simulator firmware and includes the LittleFS animation pack in its
+flash image. Bluetooth and the CYD resistive touch controller are unavailable
+in Wokwi; USB serial remains available.
+
 You need an **ESP32-2432S028R (CYD)**, a USB cable, **Python 3**, and
 [PlatformIO](https://platformio.org/). The reference board uses an **ILI9341** display.
 

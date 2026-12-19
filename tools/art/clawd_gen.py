@@ -1623,6 +1623,9 @@ STATES = {
     "typing": ["typing", "writing"],
     "building": ["terminal", "hammering"],
     "reading": ["reading", "scanning"],
+    "redmine_reading": "reading-redmine",
+    "redmine_writing": "writing-redmine",
+    "obsidian_reading": "reading-obsidian",
     "searching": "searching",
     "planning": "planning",
     "tooling": "tooling",
@@ -1681,10 +1684,7 @@ def main():
     names = a.only or list(CLIPS)
     clips = {n: CLIPS[n]() for n in names}
     os.makedirs(a.out, exist_ok=True)
-    if not a.only:
-        for old in os.listdir(a.out):
-            if old.endswith(".gif"):
-                os.remove(os.path.join(a.out, old))
+    # Curated clips are kept alongside generated clips and must survive a rebuild.
     total = 0
     for n, frames in clips.items():
         p = os.path.join(a.out, n + ".gif")
@@ -1707,9 +1707,6 @@ def main():
         contact_sheet(clips, a.sheet)
     if a.assets:
         adir = os.path.join(repo, "assets")
-        for old in os.listdir(adir):
-            if old.endswith(".gif"):
-                os.remove(os.path.join(adir, old))
         for n in PREVIEWS:
             save_gif(clips.get(n) or CLIPS[n](), os.path.join(adir, n + ".gif"))
 

@@ -336,7 +336,9 @@ void setup() {
   Serial.printf("char=%d\n", haveChar);
 
   net::hub.add(&usbLink);
+#ifndef WOKWI_SIMULATOR
   net::hub.add(&bleLink);
+#endif
   net::hub.add(&wifiLink);
   net::hub.setWifiHooks(
       [](const char *ssid, const char *pass) { wifiLink.configure(ssid, pass); },
@@ -654,6 +656,9 @@ void loop() {
   //      sleep too, just on a longer leash (BUSY_OFF_MS): a marathon turn
   //      shouldn't keep the backlight burning the battery. Fresh work, nudges
   //      and fx still wake the screen, so nothing important goes unseen. ----
+#ifndef WOKWI_SIMULATOR
+  // Wokwi's ILI9341 ignores backlight PWM, so stopping the render loop here
+  // would leave a visible frozen frame with no simulated touch to wake it.
   bool quiet = !timeBefore(now, dizzyUntil) && !timeBefore(now, fxUntil);
   uint32_t offAfter = s.running > 0 ? BUSY_OFF_MS : SCREEN_OFF_MS;
   uint32_t idleFor = now - lastInteraction;
@@ -682,6 +687,7 @@ void loop() {
       display.glideTo(effectiveBright());
     }
   }
+#endif
   if (!screenOn) {
     delay(8);
     return;

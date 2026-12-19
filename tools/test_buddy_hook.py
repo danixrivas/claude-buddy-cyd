@@ -18,6 +18,15 @@ import buddy_bridge as bb
 import buddy_hook as bh
 
 
+class TestServiceActivity(unittest.TestCase):
+    def test_recognized_mcp_operations(self):
+        self.assertEqual(bh._service_activity("mcp__redmine__get_issue"), "redmine_reading")
+        self.assertEqual(bh._service_activity("mcp__redmine__update_issue"), "redmine_writing")
+        self.assertEqual(bh._service_activity("mcp__obsidian__read_note"), "obsidian_reading")
+        self.assertEqual(bh._service_activity("mcp__other__get_redmine_issue"), "")
+        self.assertEqual(bh._service_activity("mcp__redmine__unknown"), "")
+
+
 def _line(mid, inp=0, out=0, cc=0, cr=0, tools=0):
     return json.dumps({"type": "assistant", "message": {
         "id": mid,

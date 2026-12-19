@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "author": "Claude Buddy Simulator",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-ili9341",
+      "id": "tft",
+      "top": 0,
+      "left": 200,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    ["esp:3V3", "tft:VCC", "", []],
+    ["esp:GND.1", "tft:GND", "", []],
+    ["esp:D15", "tft:CS", "", []],
+    ["esp:D2", "tft:D/C", "", []],
+    ["esp:D13", "tft:MOSI", "", []],
+    ["esp:D14", "tft:SCK", "", []],
+    ["esp:D12", "tft:MISO", "", []],
+    ["esp:3V3", "tft:RESET", "", []],
+    ["esp:D21", "tft:LED", "", []],
+    ["esp:TX0", "$serialMonitor:RX", "", []],
+    ["esp:RX0", "$serialMonitor:TX", "", []]
+  ]
+}
