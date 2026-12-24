@@ -101,7 +101,11 @@ class TestAskHttp(unittest.TestCase):
     port, with a fake worker standing in for the BLE side."""
 
     def setUp(self):
-        self.link = bb.Link()
+        self.link = bb.Link({"token": "t"})
+        self.saved = {}  # what buddy.json holds when it is re-read
+        p = mock.patch.object(bb, "load_cfg", lambda: self.saved)
+        p.start()
+        self.addCleanup(p.stop)
         bb.Handler.link = self.link
         self.httpd = bb.ThreadingHTTPServer(("127.0.0.1", 0), bb.Handler)
         self.port = self.httpd.server_address[1]
@@ -114,10 +118,11 @@ class TestAskHttp(unittest.TestCase):
         self.httpd.server_close()
         self.loop.call_soon_threadsafe(self.loop.stop)
 
-    def _req(self, method, path, body=None):
+    def _req(self, method, path, body=None, tok="t"):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         raw = json.dumps(body).encode() if body is not None else None
-        c.request(method, path, body=raw, headers={"X-Buddy-Token": "t"})
+        c.request(method, path, body=raw, headers={"X-Buddy-Token": tok} if tok is not None
+                  else {})
         r = c.getresponse()
         out = (r.status, json.loads(r.read().decode()))
         c.close()
@@ -127,6 +132,44 @@ class TestAskHttp(unittest.TestCase):
         self.link.worker = _FakeWorker()
         self.link.loop = self.loop
         self.link.connected = True
+
+    def test_every_route_refuses_a_bad_token(self):
+        self._connect()
+        self._req("POST", "/ask", {"tool": "A"})
+        self.link.decisions.set("allow")
+        self.link.last_request = before = -1.0
+        for tok in ("wrong", "", None, "\xe9"):
+            for method, path in (("GET", "/"), ("GET", "/decision"),
+                                 ("POST", "/event"), ("POST", "/ask"),
+                                 ("POST", "/wifi"), ("POST", "/quit")):
+                with self.subTest(tok=tok, path=path):
+                    body = {"off": True} if method == "POST" else None
+                    self.assertEqual(
+                        self._req(method, path, body, tok),
+                        (401, {"ok": False, "error": "bad token"}))
+        self.assertFalse(self.link.quit)
+        self.assertIsNone(self.link.slot.take())
+        self.assertEqual(len(self.link.worker.sent), 1)  # only A
+        self.assertFalse(self.link.asks.try_begin())     # A still pending
+        self.assertEqual(self.link.last_request, before)  # not kept alive
+
+    def test_no_configured_token_refuses_everything(self):
+        self.link.token = ""
+        self.assertEqual(self._req("GET", "/", tok="")[0], 401)
+        self.assertEqual(self._req("GET", "/")[0], 401)
+
+    def test_corrected_token_applies_without_a_restart(self):
+        self.saved = {"token": "new"}
+        self.assertEqual(self._req("GET", "/", tok="new")[0], 200)
+        self.assertEqual(self.link.token, "new")
+        self.assertEqual(self._req("GET", "/", tok="t")[0], 401)
+
+    def test_cli_reports_a_refused_token(self):
+        self.saved = {"token": "wrong", "port": self.port}
+        self.link.authorized = lambda tok: False
+        with mock.patch("builtins.print") as out:
+            self.assertEqual(bb.main(["stop"]), 1)
+        self.assertIn("refused the token", out.call_args[0][0])
 
     def test_disconnected_ask_fails_and_releases_gate(self):
         self.assertEqual(self._req("POST", "/ask", {"tool": "A"})[0], 502)
@@ -382,7 +425,8 @@ class TestStreamTransports(unittest.TestCase):
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
         s.close()
-        with mock.patch.object(bb, "load_cfg", lambda: {}):
+        with mock.patch.object(bb, "load_cfg",
+                               lambda: {"token": FakeDevice.TOKEN}):
             th = threading.Thread(target=bb.main,
                                   args=(["--no-ble", "--port", str(port)],),
                                   daemon=True)

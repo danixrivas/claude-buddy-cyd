@@ -369,7 +369,7 @@ cold-boots straight back into the dashboard.
   running? The bridge only lives while hook events flow (it exits ~10 min after
   the last one) and the buddy naps whenever no bridge is attached. Run any
   Claude turn and watch it wake, then `python tools/buddy_bridge.py status`
-  (or `curl --noproxy "*" http://127.0.0.1:8787/`) to see which link it uses.
+  to see which link it uses.
 - **Never connects over USB** — install `pyserial`; close any serial monitor
   holding the port; if the board isn't a CH340/CP210x/FTDI/Espressif one, name
   its port with `"serial": "COM7"` (or `/dev/ttyUSB0`).
@@ -389,7 +389,8 @@ cold-boots straight back into the dashboard.
 - **Numbers never update while connected** — check `buddy.json` (the token
   must match the bottom line of the device's Settings screen), that the hooks
   are registered, and that Python 3 is on `PATH`. Envelopes with a wrong token
-  are dropped silently by design.
+  are dropped silently by design, and the bridge itself refuses requests whose
+  token doesn't match its own `buddy.json` (HTTP 401).
 - **Charging does nothing (battery setup)** — don't use a USB-C PD charger
   with a C-to-C cable on a cheap charge module (no CC resistors → no power);
   use a USB-A source. And charge the module's input, not the CYD's USB.

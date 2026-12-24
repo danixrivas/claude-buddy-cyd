@@ -214,7 +214,7 @@ class TestHookToBridge(_TmpDir):
 
     def setUp(self):
         super().setUp()
-        self.link = bb.Link()
+        self.link = bb.Link({"token": "sekrit"})
         bb.Handler.link = self.link
         self.httpd = bb.ThreadingHTTPServer(("127.0.0.1", 0), bb.Handler)
         self.host = "127.0.0.1:%d" % self.httpd.server_address[1]
@@ -278,18 +278,18 @@ class TestHookToBridge(_TmpDir):
         self._connect()
         threading.Timer(0.3, self.link.decisions.set_from_notify,
                         [b'{"askId":1,"decision":"deny"}']).start()
-        self.assertEqual(bh._ask_decision(self.host, "t", "Bash", False, 5),
+        self.assertEqual(bh._ask_decision(self.host, "sekrit", "Bash", False, 5),
                          "deny")
 
     def test_ask_fails_open_when_a_prompt_is_pending(self):
         self._connect()
         self.assertTrue(self.link.asks.try_begin())  # someone else's prompt
         t0 = time.time()
-        self.assertEqual(bh._ask_decision(self.host, "t", "Bash", False, 5), "")
+        self.assertEqual(bh._ask_decision(self.host, "sekrit", "Bash", False, 5), "")
         self.assertLess(time.time() - t0, 1.0)  # refused at once, no polling
 
     def test_ask_fails_open_when_device_away(self):
-        self.assertEqual(bh._ask_decision(self.host, "t", "Bash", False, 5), "")
+        self.assertEqual(bh._ask_decision(self.host, "sekrit", "Bash", False, 5), "")
 
     def test_refused_spawns_bridge_then_fails_open(self):
         s = socket.socket()

@@ -116,7 +116,8 @@ sits near the buddy, run the bridge listening beyond localhost —
 `python buddy_bridge.py --listen 0.0.0.0` — and on the remote machine put
 `"host": "<that-pc>:8787"` into `buddy.json` (reachable over LAN or a mesh VPN
 such as Tailscale). The remote machine only needs `buddy_hook.py`; with `host`
-set it never tries to spawn a local bridge.
+set it never tries to spawn a local bridge. Both machines' `buddy.json` need the
+same `token`: the bridge refuses requests that don't carry its own.
 
 Requirements: **Python 3 on `PATH`**. `buddy_tokens.json` is created
 automatically on first run.

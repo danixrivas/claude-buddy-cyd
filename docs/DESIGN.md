@@ -49,7 +49,8 @@ device.
 Two hops. Hop 1 (PC-internal): the hook POSTs a small HTTP surface to the
 bridge on `127.0.0.1:8787` — `POST /event`, `POST /ask`, `GET /decision`,
 `GET /` (health: `connected`, `link`, the device's last info), plus
-`POST /wifi` and `POST /quit` for the CLI — with the `X-Buddy-Token` header.
+`POST /wifi` and `POST /quit` for the CLI — with the `X-Buddy-Token` header,
+checked on every route (401 unless it matches `buddy.json`).
 Hop 2 (the link): the bridge wraps each body in a JSON envelope and hands it
 to one **transport**. Every transport carries the same messages:
 

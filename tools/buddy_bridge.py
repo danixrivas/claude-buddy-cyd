@@ -18,6 +18,7 @@ CLI (talks to the running bridge, starting one if needed):
   python buddy_bridge.py wifi --off
   python buddy_bridge.py stop                         # e.g. before flashing
 """
+import hmac
 import json
 import os
 import threading
@@ -205,6 +206,21 @@ class Link:
         self.worker = None   # Worker, set in main()
         self.last_request = time.monotonic()
         self.quit = False    # POST /quit: exit now
+
+    def authorized(self, tok):
+        """Does a request's token match buddy.json's? Fails closed when none
+        is configured. A mismatch re-reads the file once, so a corrected token
+        takes effect without restarting the bridge."""
+        def same(want):
+            return bool(want) and hmac.compare_digest(
+                str(want).encode("utf-8"), tok.encode("utf-8"))
+        if same(self.token):
+            return True
+        fresh = load_cfg().get("token", "")
+        if not same(fresh):
+            return False
+        self.token = fresh
+        return True
 
     def touch(self):
         self.last_request = time.monotonic()
@@ -665,6 +681,21 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _authorized(self):
+        """Gate for every route; answers 401 itself. Refused requests don't
+        touch() the link, so they can't keep an idle bridge alive."""
+        if self.link.authorized(self.headers.get("X-Buddy-Token", "")):
+            self.link.touch()
+            return True
+        try:  # drain a normal-sized body: closing on unread data can reset
+            n = int(self.headers.get("Content-Length", 0) or 0)  # the reply
+        except ValueError:
+            n = 0
+        if 0 < n <= 65536:
+            self.rfile.read(n)
+        self._send(401, {"ok": False, "error": "bad token"})
+        return False
+
     def _deliver(self, env, timeout=4):
         """Send one envelope right now; True once the transport took it."""
         link = self.link
@@ -679,7 +710,8 @@ class Handler(BaseHTTPRequestHandler):
             return False
 
     def do_GET(self):
-        self.link.touch()
+        if not self._authorized():
+            return
         if self.path == "/decision":
             d = self.link.decisions.get()
             if d:
@@ -691,7 +723,8 @@ class Handler(BaseHTTPRequestHandler):
                              "device": self.link.info})
 
     def do_POST(self):
-        self.link.touch()
+        if not self._authorized():
+            return
         tok = self.headers.get("X-Buddy-Token", "")
         try:
             body = json.loads(self._body().decode("utf-8"))
@@ -763,6 +796,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 # ---- CLI (client of the running bridge) ---------------------------------------
+class BadToken(Exception):
+    """The running bridge refused buddy.json's token."""
+
+
 def _client(port, method, path, body=None, timeout=35):
     import http.client
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
@@ -772,6 +809,8 @@ def _client(port, method, path, body=None, timeout=35):
     r = c.getresponse()
     out = (r.status, json.loads(r.read().decode("utf-8") or "{}"))
     c.close()
+    if out[0] == 401:
+        raise BadToken
     return out
 
 
@@ -877,7 +916,11 @@ def cli(argv):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ("status", "wifi", "stop"):
-        return cli(argv)
+        try:
+            return cli(argv)
+        except BadToken:
+            print("the bridge refused the token: check \"token\" in %s" % CFG)
+            return 1
     ap = argparse.ArgumentParser(description="CYD buddy bridge (USB/BLE/WiFi)")
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--listen", default="127.0.0.1",
