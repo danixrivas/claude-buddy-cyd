@@ -26,6 +26,44 @@ class TestServiceActivity(unittest.TestCase):
         self.assertEqual(bh._service_activity("mcp__other__get_redmine_issue"), "")
         self.assertEqual(bh._service_activity("mcp__redmine__unknown"), "")
 
+    def test_redmine_scripts_run_from_the_shell(self):
+        for cmd, want in (
+                ('node "C:/s/pulir-redmine/scripts/redmine.mjs" get 418', "redmine_reading"),
+                ("node redmine.mjs download 418 --out d", "redmine_reading"),
+                ("node redmine.mjs post 418 --file n.md --yes", "redmine_writing"),
+                ('node "/s/tareas.mjs" 2026-12-01 2026-12-28', "redmine_reading"),
+                ("cat scripts/redmine.mjs", ""),
+                ("git commit -m redmine", "")):
+            for tool in ("Bash", "PowerShell"):
+                self.assertEqual(bh._service_activity(tool, {"command": cmd}), want, cmd)
+
+    def test_reads_inside_an_obsidian_vault(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "vault", ".obsidian"))
+            vault = os.path.join(d, "vault")
+            note = os.path.join(vault, "Calls", "note.md")
+            self.assertEqual(bh._service_activity("Grep", {"path": vault}), "obsidian_reading")
+            self.assertEqual(bh._service_activity("Glob", {"path": vault}), "obsidian_reading")
+            self.assertEqual(bh._service_activity("Read", {"file_path": note}), "obsidian_reading")
+            self.assertEqual(bh._service_activity("Edit", {"file_path": note}), "")
+            self.assertEqual(bh._service_activity(
+                "Read", {"file_path": os.path.join(d, "obsidian.md")}), "")
+        self.assertEqual(bh._service_activity("Grep", {"pattern": "x"}), "")
+
+    def test_act_sent_to_the_device(self):
+        for tool, inp, want in (
+                ("Bash", {"command": "node redmine.mjs get 418"}, "redmine_reading"),
+                ("Bash", {"command": "ls"}, "building"),
+                ("mcp__other__thing", {}, "tooling"),
+                ("mcp__ccd_turn__update_plan", {}, None)):
+            evt = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": inp}
+            with mock.patch.object(bh, "_cfg", return_value=("h:1", "t", False, 0)), \
+                    mock.patch.object(bh, "_intensity", return_value=(0, 0)), \
+                    mock.patch.object(bh, "_post_event") as post, \
+                    mock.patch("sys.stdin", io.StringIO(json.dumps(evt))):
+                bh.main()
+            self.assertEqual(post.call_args[0][2].get("act"), want, tool)
+
 
 def _line(mid, inp=0, out=0, cc=0, cr=0, tools=0):
     return json.dumps({"type": "assistant", "message": {
