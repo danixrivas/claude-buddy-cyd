@@ -148,7 +148,11 @@ pushed last.
 The hook recognizes MCP servers whose names contain `redmine` or `obsidian`.
 Recognized read operations display the corresponding reading animation; Redmine
 create, update, edit, write, delete, add and remove operations use its writing
-animation. Other operations retain the generic tool animation. Custom event
+animation. Without MCP, it also recognizes the `redmine.mjs` (`get`, `download`,
+`post`) and `tareas.mjs` skill scripts run from the shell, and `Read`, `Grep` or
+`Glob` on a path inside an Obsidian vault (a folder containing `.obsidian`).
+Other operations retain the generic tool animation, except the desktop app's
+task list (`mcp__ccd_turn__*`), which leaves the current one on. Custom event
 senders can also set `act` to `redmine_reading`, `redmine_writing`, or
 `obsidian_reading`. Upload both the firmware and the LittleFS image to the
 device to install these states and GIFs.

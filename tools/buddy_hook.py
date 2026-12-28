@@ -15,6 +15,7 @@ Fail-open: any bridge/device error is swallowed (never blocks the session).
 """
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -408,8 +409,35 @@ def _today_stats(data):
     }
 
 
-def _service_activity(tool):
-    """Select a service-specific clip only when the MCP operation is clear."""
+# A Redmine skill script actually being run with its arguments, not just named
+REDMINE_CMD = re.compile(
+    r"""\bredmine\.mjs["']?\s+(get|download|post)\b|\btareas\.mjs["']?\s+["']?\d{4}-""")
+
+
+def _in_vault(path):
+    """Is this path an Obsidian vault (a folder holding .obsidian) or inside one?"""
+    while path:
+        if os.path.isdir(os.path.join(path, ".obsidian")):
+            return True
+        parent = os.path.dirname(path)
+        if parent == path:
+            break
+        path = parent
+    return False
+
+
+def _service_activity(tool, inp=None):
+    """Select a service-specific clip only when the operation is clear: an MCP
+    call, a Redmine skill script run from the shell, or a read in a vault."""
+    inp = inp if isinstance(inp, dict) else {}
+    if tool in ("Bash", "PowerShell"):
+        m = REDMINE_CMD.search(str(inp.get("command", "")))
+        if not m:
+            return ""
+        return "redmine_writing" if m.group(1) == "post" else "redmine_reading"
+    if tool in ("Read", "Grep", "Glob"):
+        path = str(inp.get("file_path") or inp.get("path") or "")
+        return "obsidian_reading" if _in_vault(path) else ""
     parts = tool.lower().split("__")
     if len(parts) < 3 or parts[0] != "mcp":
         return ""
@@ -484,8 +512,11 @@ def main():
         running, total = 1, 1
         tool = str(data.get("tool_name", ""))
         # MCP server tools (mcp__<server>__<tool>) get the plug-in clip
-        act = TOOL_ACT.get(tool) or _service_activity(tool) or ("tooling" if tool.startswith("mcp__")
-                                     else "")
+        act = _service_activity(tool, data.get("tool_input")) or TOOL_ACT.get(tool, "")
+        # The desktop app's task list runs alongside the real work: sending no
+        # act leaves the clip on screen alone.
+        if not act and tool.startswith("mcp__") and not tool.startswith("mcp__ccd_turn__"):
+            act = "tooling"
         msg = act or "working"
         if evt == "PostToolUse":
             tr = data.get("tool_response")
